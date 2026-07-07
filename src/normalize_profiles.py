@@ -1,23 +1,10 @@
 import json
-import re
 from pathlib import Path
 
+from src.utils import as_list, clean_text
 
 INPUT_PATH = Path("data") / "profiles.json"
 OUTPUT_PATH = Path("data") / "profiles.normalized.json"
-
-
-def clean_text(value):
-    if value is None:
-        return None
-    text = re.sub(r"\s+", " ", str(value)).strip()
-    return text or None
-
-
-def as_list(value):
-    if not value:
-        return []
-    return value if isinstance(value, list) else [value]
 
 
 def normalize_skills(skills):
@@ -80,39 +67,56 @@ def normalize_education(education):
 
 
 def build_embedding_text(profile):
-    sections = [
-        f"Name: {profile.get('name') or ''}",
-        f"Title: {profile.get('title') or ''}",
-        f"Location: {profile.get('location') or ''}",
-        f"Summary: {profile.get('summary') or ''}",
-        f"Skills: {', '.join(profile.get('skills') or [])}",
-    ]
+    sections = []
+    
+    if name := clean_text(profile.get("name")):
+        sections.append(f"Name: {name}")
+    if title := clean_text(profile.get("title")):
+        sections.append(f"Title: {title}")
+    if location := clean_text(profile.get("location")):
+        sections.append(f"Location: {location}")
+    if summary := clean_text(profile.get("summary")):
+        sections.append(f"Summary: {summary}")
+        
+    skills = [clean_text(s) for s in (profile.get("skills") or []) if clean_text(s)]
+    if skills:
+        sections.append(f"Skills: {', '.join(skills)}")
 
     experience = profile.get("experience") or []
     if experience:
         experience_text = []
         for item in experience:
-            parts = [
-                item.get("title"),
-                f"at {item.get('company')}" if item.get("company") else None,
-                f"for {item.get('duration')}" if item.get("duration") else None,
-                item.get("description"),
-            ]
-            experience_text.append(" ".join(part for part in parts if part))
-        sections.append(f"Experience: {'; '.join(experience_text)}")
+            parts = []
+            if job_title := clean_text(item.get("title")):
+                parts.append(job_title)
+            if company := clean_text(item.get("company")):
+                parts.append(f"at {company}")
+            if duration := clean_text(item.get("duration")):
+                parts.append(f"for {duration}")
+            if desc := clean_text(item.get("description")):
+                parts.append(desc)
+            if parts:
+                experience_text.append(" ".join(parts))
+        if experience_text:
+            sections.append(f"Experience: {'; '.join(experience_text)}")
 
     education = profile.get("education") or []
     if education:
         education_text = []
         for item in education:
-            text = " ".join(
-                part for part in [item.get("degree"), item.get("field"), item.get("school")] if part
-            )
-            if text:
-                education_text.append(text)
-        sections.append(f"Education: {'; '.join(education_text)}")
+            parts = []
+            if degree := clean_text(item.get("degree")):
+                parts.append(degree)
+            if field := clean_text(item.get("field")):
+                parts.append(field)
+            if school := clean_text(item.get("school")):
+                parts.append(school)
+            if parts:
+                education_text.append(" ".join(parts))
+        if education_text:
+            sections.append(f"Education: {'; '.join(education_text)}")
 
-    return "\n".join(section for section in (clean_text(section) for section in sections) if section)
+    return "\n".join(sections)
 
 
 def normalize_profile(profile):
@@ -132,6 +136,11 @@ def normalize_profile(profile):
 
 
 def main():
+    if not INPUT_PATH.exists():
+        print(f"Error: Raw profile file not found at {INPUT_PATH.resolve()}")
+        print("Please run 'python src/fetch_profiles.py' first to fetch profiles.")
+        return
+
     raw_profiles = json.loads(INPUT_PATH.read_text(encoding="utf-8"))
     normalized_profiles = [normalize_profile(profile) for profile in raw_profiles]
 

@@ -5,6 +5,8 @@ from pathlib import Path
 from apify_client import ApifyClient
 from dotenv import load_dotenv
 
+from src.utils import clean_text
+
 
 load_dotenv()
 
@@ -14,13 +16,6 @@ def read_int(name: str, default: int) -> int:
     if value is None or value.strip() == "":
         return default
     return int(value)
-
-
-def clean_text(value):
-    if value is None:
-        return None
-    text = str(value).strip()
-    return text or None
 
 
 def get_location(item: dict):
